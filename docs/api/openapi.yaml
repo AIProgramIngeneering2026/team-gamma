@@ -1,0 +1,220 @@
+openapi: 3.0.3
+info:
+  title: Notifly API
+  description: |
+    Централизованный сервис отправки и отслеживания уведомлений.
+    Поддерживает каналы: email, telegram, webhook.
+    Идемпотентность обеспечивается заголовком `Idempotency-Key`.
+  version: 1.0.0
+  contact:
+    name: team-gamma
+
+servers:
+  - url: http://localhost:8000
+    description: Local development
+
+tags:
+  - name: notifications
+    description: Операции с уведомлениями (Job)
+
+paths:
+  /notifications:
+    post:
+      tags: [notifications]
+      summary: Создать и поставить в очередь уведомление
+      operationId: createNotification
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: |
+            Ключ идемпотентности. Повторный запрос с тем же ключом
+            возвращает уже созданное уведомление (200) вместо создания дубликата.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateNotificationRequest'
+      responses:
+        '201':
+          description: Уведомление создано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '200':
+          description: Повторный запрос с тем же Idempotency-Key — возвращаем существующее
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '400':
+          description: Невалидные параметры
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Ошибка валидации тела запроса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /notifications/{id}:
+    get:
+      tags: [notifications]
+      summary: Получить уведомление по id
+      operationId: getNotification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Уведомление найдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '404':
+          description: Не найдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /notifications/{id}/cancel:
+    post:
+      tags: [notifications]
+      summary: Отменить уведомление (только из состояния accepted)
+      operationId: cancelNotification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Уведомление отменено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '404':
+          description: Не найдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Недопустимый переход состояния (уже delivered / failed / cancelled)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    CreateNotificationRequest:
+      type: object
+      required:
+        - channel
+        - recipient
+        - payload
+      properties:
+        channel:
+          type: string
+          enum: [email, telegram, webhook]
+          description: Канал доставки
+        recipient:
+          type: string
+          description: |
+            Получатель в формате, зависящем от канала:
+            - email: адрес почты
+            - telegram: chat_id или @username
+            - webhook: URL
+        payload:
+          type: object
+          description: Содержимое уведомления (зависит от канала)
+          additionalProperties: true
+          properties:
+            subject:
+              type: string
+            body:
+              type: string
+            text:
+              type: string
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Произвольные метаданные клиента
+
+    Notification:
+      type: object
+      required:
+        - id
+        - channel
+        - recipient
+        - status
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        channel:
+          type: string
+          enum: [email, telegram, webhook]
+        recipient:
+          type: string
+        status:
+          type: string
+          enum: [accepted, sending, delivered, failed, cancelled]
+        payload:
+          type: object
+          additionalProperties: true
+        metadata:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        error:
+          type: string
+          nullable: true
+          description: Сообщение об ошибке, если status = failed
+
+    Error:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Машинный код ошибки
+          enum:
+            - validation_error
+            - not_found
+            - invalid_state_transition
+            - unknown_channel
+            - idempotency_conflict
+        message:
+          type: string
+          description: Человекочитаемое описание
+        details:
+          type: object
+          additionalProperties: true
+          description: Дополнительные детали (поле, значение и т.д.)
