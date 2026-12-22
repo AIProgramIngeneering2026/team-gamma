@@ -1,0 +1,18 @@
+[
+  "tests/test_core.py::test_cancel_from_accepted",
+  "tests/test_core.py::test_dispatcher_does_not_know_concrete_tools",
+  "tests/test_core.py::test_happy_path_email",
+  "tests/test_core.py::test_happy_path_telegram",
+  "tests/test_core.py::test_happy_path_webhook",
+  "tests/test_core.py::test_invalid_parameters_email_bad_address",
+  "tests/test_core.py::test_invalid_parameters_email_missing_subject",
+  "tests/test_core.py::test_invalid_parameters_telegram_missing_text",
+  "tests/test_core.py::test_tool_failure_becomes_failed_status",
+  "tests/test_core.py::test_unknown_operation",
+  "tests/test_core.py::test_z1_transition_from_delivered",
+  "tests/test_core.py::test_z2_cancel_from_delivered",
+  "tests/test_core.py::test_z3_cancel_from_failed",
+  "tests/test_core.py::test_z4_skip_states_accepted_to_delivered",
+  "tests/test_core.py::test_z5_double_cancel",
+  "tests/test_core.py::test_z6_transition_from_cancelled_to_sending"
+]
